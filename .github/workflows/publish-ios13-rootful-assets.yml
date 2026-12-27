@@ -2,6 +2,10 @@ name: Publish iOS 13.0 Node.js 26 assets (pre-release)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ios13-rootful]
+    paths:
+      - '.github/workflows/publish-ios13-rootful-assets.yml'
 
 permissions:
   contents: write
