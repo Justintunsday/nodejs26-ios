@@ -98,7 +98,7 @@ require_patched_source() {
   # series was not applied (or a patch changed without updating this check).
   grep -q "o\['variables'\]\['OS'\] = 'ios'" "$NODE_SRC/configure.py" \
     || die "patch series not applied: 0001 marker (configure.py OS=ios) missing"
-  grep -q "'IPHONEOS_DEPLOYMENT_TARGET': '15.0'" "$NODE_SRC/common.gypi" \
+  grep -q "'IPHONEOS_DEPLOYMENT_TARGET': '13.0'" "$NODE_SRC/common.gypi" \
     || die "patch series not applied: 0002 marker (common.gypi iPhoneOS target) missing"
   grep -q "SDKROOT': 'macosx'" "$NODE_SRC/common.gypi" \
     || die "patch series not applied: 0002 marker (common.gypi host-toolset override) missing"
@@ -518,23 +518,23 @@ validate_static() {
   grep -q 'Mach-O 64-bit executable arm64' "$DIST/file.txt" \
     || die "unexpected file type (want Mach-O 64-bit executable arm64)"
 
-  log "[$stage] scripts/check_macho.py --max-minos 16.1.1"
-  python3 "$CHECK_MACHO" "$bin" --max-minos 16.1.1 | tee "$DIST/check-macho-$stage.txt"
+  log "[$stage] scripts/check_macho.py --max-minos 13.0.0"
+  python3 "$CHECK_MACHO" "$bin" --max-minos 13.0.0 | tee "$DIST/check-macho-$stage.txt"
 
   log "[$stage] xcrun vtool -show-build"
   xcrun vtool -show-build "$bin" | tee "$DIST/vtool-$stage.txt"
   grep -q 'platform IOS' "$DIST/vtool-$stage.txt" \
     || die "vtool did not report platform IOS (not an iPhoneOS binary)"
-  grep -qE 'minos 1[0-6]\.' "$DIST/vtool-$stage.txt" \
-    || warn "unexpected vtool minos (expected <= 16.1)"
+  grep -qE 'minos 1[0-3]\.' "$DIST/vtool-$stage.txt" \
+    || warn "unexpected vtool minos (expected <= 13.0)"
   local minos
   minos="$(sed -n 's/.*minos \([0-9.]*\).*/\1/p' "$DIST/vtool-$stage.txt" | head -n1)"
   python3 - "$minos" <<'PY'
 import sys
 min_ios = tuple(int(x) for x in sys.argv[1].split('.'))
-if min_ios > (16, 1, 1):
-    sys.exit(f"minos {sys.argv[1]} is newer than the target device (iOS 16.1.1)")
-print(f"minos {sys.argv[1]} is compatible with the target device (iOS 16.1.1)")
+if min_ios > (13, 0, 0):
+    sys.exit(f"minos {sys.argv[1]} is newer than the iOS 13.0 target")
+print(f"minos {sys.argv[1]} is compatible with iOS 13.0+")
 PY
 
   log "[$stage] xcrun otool -L dylib audit"
