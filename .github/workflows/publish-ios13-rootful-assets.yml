@@ -1,0 +1,52 @@
+name: Publish iOS 13.0 Node.js 26 assets (pre-release)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v26.13.0-ios.3-rootful-ios13
+    steps:
+      - name: Download verified iOS 13.0 artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p out/runtime out/compat out/release
+          gh run download 52140554822 -R "$GITHUB_REPOSITORY" -n ios-node26-runtime-ffi -D out/runtime
+          gh run download 52141724202 -R "$GITHUB_REPOSITORY" -n ios-posix-compat -D out/compat
+          echo "fcc8134d4fcaa55ba64980a2e7e9dba67b5935f61eb43a1df03a364cad0f74cd  out/runtime/node" | sha256sum -c -
+          echo "1020939812d29094e0cae3bf4be976d218329ca23dee499190ee78810732ae98  out/compat/libios-posix-compat.dylib" | sha256sum -c -
+          cp out/runtime/node out/release/node
+          cp out/runtime/entitlements.plist out/release/entitlements.plist
+          cp out/runtime/runtime-manifest.json out/release/runtime-manifest.json
+          cp out/compat/libios-posix-compat.dylib out/release/libios-posix-compat.dylib
+          (cd out/release && sha256sum node entitlements.plist runtime-manifest.json libios-posix-compat.dylib > SHA256SUMS)
+          cat out/release/SHA256SUMS
+      - name: Create or update pre-release
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          # node26 26.13.0 (iOS 13.0+ rootful build assets, UNVERIFIED ON DEVICE)
+
+          Pre-release runtime assets built on GitHub Actions (`macos-15` / `macos-15-intel`, Xcode 16.4, `minos=13.0.0`, `sdk=18.5`) from branch `ios13-rootful`:
+          - Node.js `26.13.0` (`full-ICU`, `WebAssembly`, `node:ffi`, `RegisterIOSCodeRange`): run https://github.com/Justintunsday/nodejs26-ios/actions/runs/52140554822
+          - `libios-posix-compat.dylib` (Apple `codesign` ad-hoc): run https://github.com/Justintunsday/nodejs26-ios/actions/runs/52141724202
+          - Audited against `iPhoneOS13.7.sdk` TBDs: `node` 620 undefined (0 strong / 0 weak missing), `libios-posix-compat.dylib` 29 undefined (0 missing).
+          - iOS 11–12 are **not** supported. Device execution is **UNVERIFIED ON DEVICE**.
+          EOF
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber out/release/*
+          else
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --prerelease --target ios13-rootful \
+              --title "node26 26.13.0-3+ios13 | iOS 13.0+ runtime assets (UNVERIFIED)" \
+              --notes-file notes.md \
+              out/release/*
+          fi
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,tagName,isPrerelease,assets
